@@ -17,6 +17,9 @@ final class MappingEngine {
     }
 
     func handleMouseButtonDown(_ button: Int) -> Bool {
+        // Do not intercept/suppress when remapping is disabled.
+        if appState?.remappingEnabled == false { return false }
+
         guard let mapping = appState?.mappings.first(where: { $0.mouseButton == button }) else {
             return false
         }

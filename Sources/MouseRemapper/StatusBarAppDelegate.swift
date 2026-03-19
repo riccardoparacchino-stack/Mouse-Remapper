@@ -5,7 +5,7 @@ import Combine
 import ApplicationServices
 
 /// Menu bar host for the MVP.
-final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
+final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let statusBar = NSStatusBar.system
     private let presetStore = PresetStore()
 
@@ -15,6 +15,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
+    private var editorWindow: NSWindow?
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -33,12 +34,15 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
         mappingEngine = MappingEngine(appState: state)
         eventManager = EventManager(appState: state, mappingEngine: mappingEngine)
 
-        // Start monitoring only after Accessibility authorization is granted.
-        state.$accessibilityTrusted
-            .removeDuplicates()
-            .sink { [weak self] trusted in
-                guard trusted else { return }
-                self?.eventManager?.start()
+        // Start monitoring only after Accessibility authorization is granted and remapping is enabled.
+        Publishers.CombineLatest(state.$accessibilityTrusted.removeDuplicates(), state.$remappingEnabled.removeDuplicates())
+            .sink { [weak self] (trusted, enabled) in
+                guard let self else { return }
+                if trusted && enabled {
+                    self.eventManager?.start()
+                } else {
+                    self.eventManager?.stop()
+                }
             }
             .store(in: &cancellables)
 
@@ -73,11 +77,57 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
         pop.contentSize = NSSize(width: 420, height: 320)
 
         pop.contentViewController = NSHostingController(
-            rootView: ContentView()
-                .environmentObject(state)
+            rootView: StatusBarPresetsView(
+                onEditSelected: { [weak self] id in
+                    self?.openEditorWindow(selectedPresetId: id)
+                },
+                onNewPreset: { [weak self] in
+                    self?.openEditorWindow(selectedPresetId: nil)
+                }
+            )
+            .environmentObject(state)
         )
 
         popover = pop
+    }
+
+    private func openEditorWindow(selectedPresetId: UUID?) {
+        // Apply selection to state so the editor reflects the correct preset.
+        if let id = selectedPresetId, let preset = state.presets.first(where: { $0.id == id }) {
+            state.lastUsedPresetId = id
+            state.mappings = preset.mappings
+        }
+        let hosting = NSHostingController(rootView: inPresetEditorView().environmentObject(state))
+
+        if let window = editorWindow {
+            window.contentViewController = hosting
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.center()
+        window.title = "Mouse Remapper"
+        window.isReleasedWhenClosed = false
+        window.contentViewController = hosting
+        window.delegate = self
+
+        editorWindow = window
+
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let w = notification.object as? NSWindow, w == editorWindow {
+            editorWindow = nil
+        }
     }
 }
 

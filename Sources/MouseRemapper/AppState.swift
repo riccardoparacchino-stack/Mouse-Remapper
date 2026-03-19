@@ -20,6 +20,9 @@ final class AppState: ObservableObject {
     /// Accessibility permission status required for `CGEventTap` input interception.
     @Published var accessibilityTrusted: Bool = false
 
+    /// Explicit enablement for remapping; when off, the event tap should not run and mappings won't suppress.
+    @Published var remappingEnabled: Bool = false
+
     init(lastDetectedButton: Int? = nil) {
         self.lastDetectedButton = lastDetectedButton
     }
