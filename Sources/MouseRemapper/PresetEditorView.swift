@@ -23,15 +23,7 @@ struct PresetEditorView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            HStack {
-                Text("Mouse Remapper")
-                    .font(.title2)
-
-                Spacer()
-
-                Toggle("Enable Remapping", isOn: $state.remappingEnabled)
-                    .toggleStyle(.switch)
-            }
+            listeningBar
 
             if !state.accessibilityTrusted {
                 permissionSection
@@ -70,6 +62,34 @@ struct PresetEditorView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var listeningBar: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4]))
+                .foregroundStyle(state.isListeningForButton ? Color.accentColor : Color.secondary.opacity(0.4))
+                .background(
+                    (state.isListeningForButton ? Color.accentColor.opacity(0.08) : Color.clear)
+                        .cornerRadius(8)
+                )
+
+            VStack(spacing: 4) {
+                Text("Hover here and click an extra mouse button to select it for mapping.")
+                    .font(.subheadline)
+                if state.isListeningForButton {
+                    Text("Listening for mouse button...")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+        }
+        .frame(height: 56)
+        .onHover { isHovering in
+            state.isListeningForButton = isHovering
+        }
     }
 
     @ViewBuilder

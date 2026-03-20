@@ -20,11 +20,11 @@ final class AppState: ObservableObject {
     /// Accessibility permission status required for `CGEventTap` input interception.
     @Published var accessibilityTrusted: Bool = false
 
-    /// Whether remapping is currently enabled by the user.
+    /// Whether the pointer is currently hovering the listening area in the editor.
     ///
-    /// When `false`, the event tap should not be running and `MappingEngine`
-    /// must not suppress mouse events.
-    @Published var remappingEnabled: Bool = false
+    /// When `true`, `MappingEngine` is allowed to suppress mouse events and
+    /// fire mapped shortcuts for the detected button.
+    @Published var isListeningForButton: Bool = false
 
     init(lastDetectedButton: Int? = nil) {
         self.lastDetectedButton = lastDetectedButton

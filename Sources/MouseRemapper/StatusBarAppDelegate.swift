@@ -34,13 +34,12 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
         mappingEngine = MappingEngine(appState: state)
         eventManager = EventManager(appState: state, mappingEngine: mappingEngine)
 
-        // React to changes in accessibility trust and the user-controlled enable flag.
+        // React to changes in accessibility trust and start/stop the event tap.
         state.$accessibilityTrusted
             .removeDuplicates()
-            .combineLatest(state.$remappingEnabled.removeDuplicates())
-            .sink { [weak self] trusted, enabled in
+            .sink { [weak self] trusted in
                 guard let self else { return }
-                if trusted && enabled {
+                if trusted {
                     self.eventManager?.start()
                 } else {
                     self.eventManager?.stop()
